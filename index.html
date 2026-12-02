@@ -2,43 +2,133 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <!-- 1. 去掉 viewport-fit=cover，防止浏览器在刘海屏顶部自动加渐层过渡 -->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <!-- 2. 强制指定手机顶部状态栏颜色与网页底色 (#f1f5f9) 完全一致，消除色差与渐层 -->
   <meta name="theme-color" content="#f1f5f9">
   <title>CAP COFFEE</title>
   <style>
-    /* ⭐ 鎖死外層視窗，徹底禁止 iOS 鍵盤把整個外殼往上頂 */
     html, body { 
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      margin: 0; 
-      padding: 0; 
-      width: 100%;
-      height: 100%; 
+      top: 0; left: 0; right: 0; bottom: 0;
+      margin: 0; padding: 0; 
+      width: 100%; height: 100%; 
       overflow: hidden; 
       background-color: #f1f5f9; 
+      font-family: -apple-system, sans-serif;
     }
     iframe {
       position: absolute;
-      top: 25px; /* 保持你原本切掉 Google 橫幅的高度 */
+      top: -34px; /* 保持你原本切掉 Google 橫幅的高度 */
       left: 0;
       width: 100%;
       height: calc(100% + 34px);
       border: none;
+      z-index: 1;
+    }
+    /* ⭐ 頂部隱形下拉感應區（覆蓋在頂部留白處，不影響下方按鈕點擊） */
+    #topPullZone {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 36px; 
+      z-index: 10;
+      background: transparent;
+    }
+    /* ⭐ 外殼原生懸浮提示膠囊 */
+    #outerPtrBar {
+      position: fixed;
+      top: -50px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 99999;
+      background: #ffffff;
+      color: #2563eb;
+      border: 1.5px solid #bfdbfe;
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: bold;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transition: top 0.2s ease;
+      pointer-events: none;
+      white-space: nowrap;
     }
   </style>
-  <script>
-    // 外層也加上保險：只要視窗大小變化（鍵盤收起），強制歸零
-    window.addEventListener('resize', function() {
-      window.scrollTo(0, 0);
-    });
-  </script>
 </head>
 <body>
-  <iframe src="https://script.google.com/macros/s/AKfycbwy4PEO42qwcp8O-lHQxFefheS59ljAAFn6qEDf33Py_QkrujxIBC5wrQmlz2pDhcOrog/exec"></iframe>
+
+  <!-- 頂部隱形下拉感應區 + 提示膠囊 -->
+  <div id="topPullZone"></div>
+  <div id="outerPtrBar">⬇️ 繼續下拉重置...</div>
+
+  <!-- ⚠️ 把下面雙引號裡的網址換成你原本填好的 GAS /exec 網址 -->
+  <iframe id="https://script.google.com/macros/s/AKfycbwy4PEO42qwcp8O-lHQxFefheS59ljAAFn6qEDf33Py_QkrujxIBC5wrQmlz2pDhcOrog/exec""></iframe>
+
+  <script>
+    window.addEventListener('resize', function() { window.scrollTo(0, 0); });
+
+    // ⭐ GitHub 外殼層「頂部下拉重置」手勢監聽
+    (function() {
+      var zone = document.getElementById('topPullZone');
+      var bar = document.getElementById('outerPtrBar');
+      var frame = document.getElementById('appFrame');
+      var startY = 0, isPulling = false, ready = false;
+
+      zone.addEventListener('touchstart', function(e) {
+        startY = e.touches[0].clientY;
+        isPulling = true;
+        ready = false;
+        bar.style.transition = 'none';
+      }, { passive: true });
+
+      zone.addEventListener('touchmove', function(e) {
+        if (!isPulling) return;
+        var dy = e.touches[0].clientY - startY;
+        if (dy > 0) {
+          if (e.cancelable) e.preventDefault(); // 外殼層直接阻止 iOS 系統回彈，100% 生效
+          var dist = Math.min(95, dy * 0.85);
+          var curTop = -50 + dist;
+          bar.style.top = curTop + 'px';
+
+          if (curTop >= 5) {
+            ready = true;
+            bar.innerText = '✅ 放開立即重置頁面';
+            bar.style.background = '#16a34a';
+            bar.style.color = '#ffffff';
+            bar.style.borderColor = '#16a34a';
+          } else {
+            ready = false;
+            bar.innerText = '⬇️ 繼續下拉重置...';
+            bar.style.background = '#ffffff';
+            bar.style.color = '#2563eb';
+            bar.style.borderColor = '#bfdbfe';
+          }
+        }
+      }, { passive: false });
+
+      function endPull() {
+        if (!isPulling) return;
+        isPulling = false;
+        bar.style.transition = 'top 0.25s ease';
+
+        if (ready) {
+          ready = false;
+          bar.style.top = '28px';
+          bar.innerText = '🔄 正在重新載入...';
+          if (navigator.vibrate) navigator.vibrate(30);
+          
+          // ⭐ 直接重新載入整個 iframe（清空所有表單並重新抓取最新雲端數據）
+          frame.src = frame.src;
+
+          setTimeout(function() {
+            bar.style.top = '-50px';
+          }, 800);
+        } else {
+          bar.style.top = '-50px';
+        }
+      }
+
+      zone.addEventListener('touchend', endPull, { passive: true });
+      zone.addEventListener('touchcancel', endPull, { passive: true });
+    })();
+  </script>
 </body>
 </html>
