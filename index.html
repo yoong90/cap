@@ -58,26 +58,14 @@
       visibility: hidden;
       pointer-events: none;
     }
-    .splash-logo {
-      width: 96px;
-      height: 96px;
-      background: rgba(255, 255, 255, 0.15);
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-radius: 24px;
-      padding: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 18px;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-      overflow: hidden;
-      animation: floatLogo 2s infinite ease-in-out;
-    }
-    .splash-logo img {
-      width: 100%;
-      height: 100%;
+    /* 無方框純淨 Logo 樣式 */
+    .splash-logo-img {
+      width: 110px;
+      height: 110px;
       object-fit: contain;
-      border-radius: 16px;
+      margin-bottom: 18px;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.18));
+      animation: floatLogo 2s infinite ease-in-out;
     }
     .splash-title {
       font-size: 22px;
@@ -134,11 +122,9 @@
   </script>
 </head>
 <body>
-  <!-- CAP COFFEE 啟動等待下載畫面 -->
+  <!-- CAP COFFEE 啟動等待下載畫面（無方框純淨版 Logo） -->
   <div id="appSplash">
-    <div class="splash-logo">
-      <img src="logo-01.png" alt="CAP COFFEE">
-    </div>
+    <img src="logo-01.png" alt="CAP COFFEE" class="splash-logo-img">
     <div class="splash-title">CAP COFFEE</div>
     <div class="splash-sub">正在載入系統，請稍候...</div>
     <div class="splash-spinner"></div>
@@ -146,7 +132,7 @@
 
   <!-- 已移除會蓋掉 CSS 的行內 style，完整保留你原本切掉上方 Google 橫幅的設計 -->
   <iframe 
-    src="https://script.google.com/macros/s/AKfycbwy4PEO42qwcp8O-lHQxFefheS59ljAAFn6qEDf33Py_QkrujxIBC5wrQmlz2pDhcOrog/exec" 
+    src="https://google.com" 
     onload="hideAppSplash()"
     allow="geolocation; clipboard-read; clipboard-write">
   </iframe>
