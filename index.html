@@ -11,7 +11,7 @@
   <title>CAP COFFEE</title>
   <style>
     /* ⭐ 鎖死外層視窗，徹底禁止 iOS 鍵盤把整個外殼往上頂 */
-    html, body { 
+        html, body { 
       position: fixed;
       top: 0;
       left: 0;
@@ -22,17 +22,20 @@
       width: 100%;
       height: 100%; 
       overflow: hidden; 
-      background-color: #f1f5f9; 
+      background-color: #f1f5f9 !important; /* ⭐ 強制鎖定淺灰白底色，不出現綠色邊框 */
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    iframe {
+
+        iframe {
       position: absolute;
-      top: 25px; /* 保持你原本切掉 Google 橫幅的高度 */
+      top: 0; /* 若不需要切掉上方橫幅可設為 0；若要切掉橫幅則維持 top: -25px; */
       left: 0;
       width: 100%;
-      height: calc(100% + 65px);
+      height: 100%;
       border: none;
+      background-color: #f1f5f9;
     }
+
 
     /* ⭐ CAP COFFEE 啟動載入遮罩（採用你指定的 #1B8888 由上到下漸層主色） */
     #appSplash {
@@ -102,20 +105,20 @@
 
     // 控制啟動載入畫面淡出
     var splashClosed = false;
-    function hideAppSplash() {
+        function hideAppSplash() {
       if (splashClosed) return;
       splashClosed = true;
       var splash = document.getElementById('appSplash');
       if (splash) {
-        // 緩衝 0.8 秒等內部 Google 試算表資料渲染完成再淡出
         setTimeout(function() {
-          splash.classList.add('hidden');
+          splash.style.opacity = '0';
           setTimeout(function() {
             splash.style.display = 'none';
-          }, 450);
-        }, 800);
+          }, 400);
+        }, 600);
       }
     }
+
 
     // 安全防呆：最多等待 5 秒無論如何自動進入系統
     setTimeout(hideAppSplash, 5000);
