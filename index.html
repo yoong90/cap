@@ -1,51 +1,45 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <!-- 1. 去掉 viewport-fit=cover，防止浏览器在刘海屏顶部自动加渐层过渡 -->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <!-- 2. 强制指定手机顶部状态栏颜色与网页底色 (#f1f5f9) 完全一致，消除色差与渐层 -->
-  <meta name="theme-color" content="#f1f5f9">
-  <!-- 3. 設定 iPhone 主畫面桌面圖示為 logo-icon.png -->
+  <meta name="theme-color" content="#38b2ac">
   <link rel="apple-touch-icon" href="logo-icon.png">
   <title>CAP COFFEE</title>
+
+  <!-- ⭐ 1. 關鍵加速：第一時間提前打通 Google 伺服器連線，省下約 1~2 秒握手時間 -->
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://googleusercontent.com" crossorigin>
+  <link rel="dns-prefetch" href="https://script.google.com">
+  <link rel="dns-prefetch" href="https://googleusercontent.com">
+  <!-- 預載啟動 Logo，避免新手機初次開啟閃爍 -->
+  <link rel="preload" as="image" href="logo-01.png">
+
   <style>
     /* ⭐ 鎖死外層視窗，徹底禁止 iOS 鍵盤把整個外殼往上頂 */
-        html, body { 
+    html, body { 
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      margin: 0; 
-      padding: 0; 
-      width: 100%;
-      height: 100%; 
+      top: 0; left: 0; right: 0; bottom: 0;
+      margin: 0; padding: 0; 
+      width: 100%; height: 100%; 
       overflow: hidden; 
-      background-color: #f1f5f9 !important; /* ⭐ 強制鎖定淺灰白底色，不出現綠色邊框 */
+      background-color: #f1f5f9 !important;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-        iframe {
+    iframe {
       position: absolute;
-      top: 0; /* 若不需要切掉上方橫幅可設為 0；若要切掉橫幅則維持 top: -25px; */
-      left: 0;
-      width: 100%;
-      height: 100%;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
       border: none;
       background-color: #f1f5f9;
     }
 
-
-    /* ⭐ CAP COFFEE 啟動載入遮罩（採用你指定的 #1B8888 由上到下漸層主色） */
+    /* ⭐ CAP COFFEE 啟動載入遮罩 */
     #appSplash {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      width: 100%;
-      height: 100%;
+      top: 0; left: 0; right: 0; bottom: 0;
+      width: 100%; height: 100%;
       background: linear-gradient(180deg, #38b2ac 0%, #1B8888 100%);
       z-index: 99999;
       display: flex;
@@ -54,14 +48,8 @@
       justify-content: center;
       color: #ffffff;
       text-align: center;
-      transition: opacity 0.4s ease, visibility 0.4s ease;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
     }
-    #appSplash.hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    /* 無方框純淨 Logo 樣式 */
     .splash-logo-img {
       width: 90px;
       height: 90px;
@@ -89,43 +77,38 @@
       border-radius: 50%;
       animation: spinLoader 0.8s linear infinite;
     }
-    @keyframes spinLoader {
-      to { transform: rotate(360deg); }
-    }
+    @keyframes spinLoader { to { transform: rotate(360deg); } }
     @keyframes floatLogo {
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(-5px); }
     }
   </style>
   <script>
-    // 外層也加上保險：只要視窗大小變化（鍵盤收起），強制歸零
     window.addEventListener('resize', function() {
       window.scrollTo(0, 0);
     });
 
-    // 控制啟動載入畫面淡出
     var splashClosed = false;
-        function hideAppSplash() {
+    function hideAppSplash() {
       if (splashClosed) return;
       splashClosed = true;
       var splash = document.getElementById('appSplash');
       if (splash) {
+        // ⭐ 2. 縮短人為延遲，載入完成後 100ms 立刻淡出
         setTimeout(function() {
           splash.style.opacity = '0';
           setTimeout(function() {
             splash.style.display = 'none';
-          }, 400);
-        }, 600);
+          }, 300);
+        }, 100);
       }
     }
 
-
-    // 安全防呆：最多等待 5 秒無論如何自動進入系統
-    setTimeout(hideAppSplash, 5000);
+    // ⭐ 3. 新手機首次冷啟動可能超過 5 秒，防呆延長至 10 秒，避免提前露出空白底色
+    setTimeout(hideAppSplash, 10000);
   </script>
 </head>
 <body>
-  <!-- CAP COFFEE 啟動等待下載畫面（無方框純淨版 Logo） -->
   <div id="appSplash">
     <img src="logo-01.png" alt="CAP COFFEE" class="splash-logo-img">
     <div class="splash-title">CAP COFFEE</div>
@@ -133,7 +116,6 @@
     <div class="splash-spinner"></div>
   </div>
 
-  <!-- 已移除會蓋掉 CSS 的行內 style，完整保留你原本切掉上方 Google 橫幅的設計 -->
   <iframe 
     src="https://script.google.com/macros/s/AKfycbwy4PEO42qwcp8O-lHQxFefheS59ljAAFn6qEDf33Py_QkrujxIBC5wrQmlz2pDhcOrog/exec" 
     onload="hideAppSplash()"
