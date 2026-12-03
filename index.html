@@ -21,6 +21,7 @@
       height: 100%; 
       overflow: hidden; 
       background-color: #f1f5f9; 
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     iframe {
       position: absolute;
@@ -30,15 +31,113 @@
       height: calc(100% + 34px);
       border: none;
     }
+
+    /* ⭐ CAP COFFEE 啟動載入遮罩（採用你指定的 #1B8888 由上到下漸層主色） */
+    #appSplash {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #38b2ac 0%, #1B8888 100%);
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      text-align: center;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #appSplash.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-logo {
+      width: 80px;
+      height: 80px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 42px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+      animation: floatLogo 2s infinite ease-in-out;
+    }
+    .splash-title {
+      font-size: 22px;
+      font-weight: bold;
+      letter-spacing: 1.5px;
+      margin-bottom: 6px;
+    }
+    .splash-sub {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.9);
+      margin-bottom: 24px;
+    }
+    .splash-spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spinLoader 0.8s linear infinite;
+    }
+    @keyframes spinLoader {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes floatLogo {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
   </style>
   <script>
     // 外層也加上保險：只要視窗大小變化（鍵盤收起），強制歸零
     window.addEventListener('resize', function() {
       window.scrollTo(0, 0);
     });
+
+    // 控制啟動載入畫面淡出
+    var splashClosed = false;
+    function hideAppSplash() {
+      if (splashClosed) return;
+      splashClosed = true;
+      var splash = document.getElementById('appSplash');
+      if (splash) {
+        // 緩衝 0.8 秒等內部 Google 試算表資料渲染完成再淡出
+        setTimeout(function() {
+          splash.classList.add('hidden');
+          setTimeout(function() {
+            splash.style.display = 'none';
+          }, 450);
+        }, 800);
+      }
+    }
+
+    // 安全防呆：最多等待 5 秒無論如何自動進入系統
+    setTimeout(hideAppSplash, 5000);
   </script>
 </head>
 <body>
-  <iframe src="https://script.google.com/macros/s/AKfycbwy4PEO42qwcp8O-lHQxFefheS59ljAAFn6qEDf33Py_QkrujxIBC5wrQmlz2pDhcOrog/exec" onload="hideAppSplash()" style="width:100%; height:100vh; border:none;"></iframe>
+  <!-- CAP COFFEE 啟動等待下載畫面 -->
+  <div id="appSplash">
+    <div class="splash-logo">☕</div>
+    <div class="splash-title">CAP COFFEE</div>
+    <div class="splash-sub">正在載入系統，請稍候...</div>
+    <div class="splash-spinner"></div>
+  </div>
+
+  <!-- 已移除會蓋掉 CSS 的行內 style，完整保留你原本切掉上方 Google 橫幅的設計 -->
+  <iframe 
+    src="https://script.google.com/macros/s/AKfycbwy4PEO42qwcp8O-lHQxFefheS59ljAAFn6qEDf33Py_QkrujxIBC5wrQmlz2pDhcOrog/exec" 
+    onload="hideAppSplash()"
+    allow="geolocation; clipboard-read; clipboard-write">
+  </iframe>
 </body>
 </html>
