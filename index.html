@@ -7,22 +7,20 @@
   <link rel="apple-touch-icon" href="logo-icon.png">
   <title>CAP COFFEE</title>
 
-  <!-- ⭐ 1. 關鍵加速：第一時間提前打通 Google 伺服器連線，省下約 1~2 秒握手時間 -->
-  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://google.com" crossorigin>
   <link rel="preconnect" href="https://googleusercontent.com" crossorigin>
-  <link rel="dns-prefetch" href="https://script.google.com">
+  <link rel="dns-prefetch" href="https://google.com">
   <link rel="dns-prefetch" href="https://googleusercontent.com">
-  <!-- 預載啟動 Logo，避免新手機初次開啟閃爍 -->
   <link rel="preload" as="image" href="logo-01.png">
 
   <style>
-    /* ⭐ 鎖死外層視窗，徹底禁止 iOS 鍵盤把整個外殼往上頂 */
     html, body { 
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
       margin: 0; padding: 0; 
       width: 100%; height: 100%; 
       overflow: hidden; 
+      overscroll-behavior-x: none;
       background-color: #f1f5f9 !important;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
@@ -35,10 +33,47 @@
       background-color: #f1f5f9;
     }
 
-    /* ⭐ CAP COFFEE 啟動載入遮罩 */
+    /* 極簡鎖定畫面（最頂層） */
+    #pinLockScreen {
+      position: fixed;
+      inset: 0;
+      width: 100%; height: 100%;
+      background-color: #f8fafc;
+      z-index: 999999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      box-sizing: border-box;
+      transition: opacity 0.25s ease;
+    }
+    .pdot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      border: 2px solid #1B8888;
+      background: transparent;
+      transition: all 0.15s;
+    }
+    .pin-btn {
+      width: 74px; height: 74px;
+      font-size: 26px; font-weight: 500;
+      border: none; border-radius: 50%;
+      background: #ffffff; color: #1e293b;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pin-btn:active {
+      background: #e2e8f0;
+      transform: scale(0.95);
+    }
+
+    /* CAP COFFEE 啟動載入遮罩 */
     #appSplash {
       position: fixed;
-      top: 0; left: 0; right: 0; bottom: 0;
+      inset: 0;
       width: 100%; height: 100%;
       background: linear-gradient(180deg, #38b2ac 0%, #1B8888 100%);
       z-index: 99999;
@@ -51,27 +86,22 @@
       transition: opacity 0.3s ease, visibility 0.3s ease;
     }
     .splash-logo-img {
-      width: 90px;
-      height: 90px;
+      width: 90px; height: 90px;
       object-fit: contain;
       margin-bottom: 18px;
       filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.18));
       animation: floatLogo 2s infinite ease-in-out;
     }
     .splash-title {
-      font-size: 22px;
-      font-weight: bold;
-      letter-spacing: 1.5px;
-      margin-bottom: 6px;
+      font-size: 22px; font-weight: bold;
+      letter-spacing: 1.5px; margin-bottom: 6px;
     }
     .splash-sub {
-      font-size: 13px;
-      color: rgba(255, 255, 255, 0.9);
+      font-size: 13px; color: rgba(255, 255, 255, 0.9);
       margin-bottom: 24px;
     }
     .splash-spinner {
-      width: 34px;
-      height: 34px;
+      width: 34px; height: 34px;
       border: 3px solid rgba(255, 255, 255, 0.3);
       border-top-color: #ffffff;
       border-radius: 50%;
@@ -84,31 +114,163 @@
     }
   </style>
   <script>
-    window.addEventListener('resize', function() {
-      window.scrollTo(0, 0);
-    });
-
+    const SYSTEM_PIN = "8888"; // ⭐ 請在此設定你的 4 位數管理 PIN 碼
+    let currentPinBuffer = "";
     var splashClosed = false;
+
+    window.addEventListener('resize', function() { window.scrollTo(0, 0); });
+
     function hideAppSplash() {
       if (splashClosed) return;
       splashClosed = true;
       var splash = document.getElementById('appSplash');
       if (splash) {
-        // ⭐ 2. 縮短人為延遲，載入完成後 100ms 立刻淡出
         setTimeout(function() {
           splash.style.opacity = '0';
-          setTimeout(function() {
-            splash.style.display = 'none';
-          }, 300);
+          setTimeout(function() { splash.style.display = 'none'; }, 300);
         }, 100);
       }
     }
-
-    // ⭐ 3. 新手機首次冷啟動可能超過 5 秒，防呆延長至 10 秒，避免提前露出空白底色
     setTimeout(hideAppSplash, 10000);
+
+    window.addEventListener("load", function() {
+      if (localStorage.getItem("CAP_BIO_CRED_ID") && window.PublicKeyCredential) {
+        setTimeout(triggerBiometricAuth, 300);
+      }
+    });
+
+    function unlockAppScreen() {
+      var lock = document.getElementById("pinLockScreen");
+      if (lock) {
+        lock.style.opacity = "0";
+        setTimeout(function() { lock.style.display = "none"; }, 250);
+      }
+    }
+
+    function updatePinDots(isError) {
+      document.querySelectorAll("#pinDots .pdot").forEach(function(dot, idx) {
+        if (isError) {
+          dot.style.borderColor = "#ef4444";
+          dot.style.background = "#ef4444";
+        } else {
+          dot.style.borderColor = "#1B8888";
+          dot.style.background = idx < currentPinBuffer.length ? "#1B8888" : "transparent";
+        }
+      });
+    }
+
+    async function pressPinNum(num) {
+      if (currentPinBuffer.length >= 4) return;
+      currentPinBuffer += num;
+      updatePinDots(false);
+
+      if (currentPinBuffer.length === 4) {
+        if (currentPinBuffer === SYSTEM_PIN) {
+          if (!localStorage.getItem("CAP_BIO_CRED_ID") && window.PublicKeyCredential) {
+            await registerBiometric();
+          }
+          unlockAppScreen();
+        } else {
+          updatePinDots(true);
+          setTimeout(function() {
+            currentPinBuffer = "";
+            updatePinDots(false);
+          }, 400);
+        }
+      }
+    }
+
+    function backspacePin() {
+      if (currentPinBuffer.length === 0) return;
+      currentPinBuffer = currentPinBuffer.slice(0, -1);
+      updatePinDots(false);
+    }
+
+    async function registerBiometric() {
+      try {
+        const challenge = new Uint8Array(32);
+        window.crypto.getRandomValues(challenge);
+        const userId = new Uint8Array(16);
+        window.crypto.getRandomValues(userId);
+
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge: challenge,
+            rp: { name: "CAP COFFEE" },
+            user: { id: userId, name: "owner", displayName: "CAP COFFEE" },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+            timeout: 30000
+          }
+        });
+        if (cred && cred.rawId) {
+          const b64Id = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+          localStorage.setItem("CAP_BIO_CRED_ID", b64Id);
+        }
+      } catch (e) {}
+    }
+
+    async function triggerBiometricAuth() {
+      if (!window.PublicKeyCredential) return;
+      const savedB64 = localStorage.getItem("CAP_BIO_CRED_ID");
+      if (!savedB64) {
+        updatePinDots(true);
+        setTimeout(function() { updatePinDots(false); }, 300);
+        return;
+      }
+      try {
+        const rawId = Uint8Array.from(atob(savedB64), function(c) { return c.charCodeAt(0); });
+        const challenge = new Uint8Array(32);
+        window.crypto.getRandomValues(challenge);
+
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge: challenge,
+            allowCredentials: [{ id: rawId, type: "public-key" }],
+            userVerification: "required",
+            timeout: 30000
+          }
+        });
+        if (assertion) unlockAppScreen();
+      } catch (e) {}
+    }
+
+    document.addEventListener("keydown", function(e) {
+      var lockEl = document.getElementById("pinLockScreen");
+      if (!lockEl || lockEl.style.display === "none") return;
+      if (e.key >= "0" && e.key <= "9") pressPinNum(e.key);
+      else if (e.key === "Backspace") backspacePin();
+    });
   </script>
 </head>
 <body>
+  <div id="pinLockScreen">
+    <div style="width:100%; max-width:300px; text-align:center;">
+      <div id="pinDots" style="display:flex; justify-content:center; gap:18px; margin-bottom:36px;">
+        <span class="pdot"></span><span class="pdot"></span><span class="pdot"></span><span class="pdot"></span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; justify-items:center;">
+        <button type="button" class="pin-btn" onclick="pressPinNum('1')">1</button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('2')">2</button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('3')">3</button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('4')">4</button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('5')">5</button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('6')">6</button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('7')">7</button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('8')">8</button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('9')">9</button>
+        <button type="button" class="pin-btn" onclick="triggerBiometricAuth()" style="background:transparent; box-shadow:none; color:#1B8888;">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+            <path d="M9 10v.01M15 10v.01M9.5 15a3.5 3.5 0 0 0 5 0"/>
+          </svg>
+        </button>
+        <button type="button" class="pin-btn" onclick="pressPinNum('0')">0</button>
+        <button type="button" class="pin-btn" onclick="backspacePin()" style="background:transparent; box-shadow:none; font-size:20px; color:#64748b;">⌫</button>
+      </div>
+    </div>
+  </div>
+
   <div id="appSplash">
     <img src="logo-01.png" alt="CAP COFFEE" class="splash-logo-img">
     <div class="splash-title">CAP COFFEE</div>
@@ -123,3 +285,6 @@
   </iframe>
 </body>
 </html>
+
+
+
