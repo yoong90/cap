@@ -107,50 +107,78 @@
     // ⭐ 3. 新手機首次冷啟動可能超過 5 秒，防呆延長至 10 秒，避免提前露出空白底色
     setTimeout(hideAppSplash, 10000);
 
-            // 接收內層 App 傳來的列印圖片指令（最外層擁有完整手機原生分享與列印權限）
-    window.addEventListener("message", async function(e) {
+               // 接收內層 App 傳來的列印圖片，在外層顯示實體按鈕以 100% 通過 iPhone 實體點擊限制
+    let pendingOuterImgSrc = "";
+
+    window.addEventListener("message", function(e) {
       if (!e.data || e.data.type !== "CAP_PRINT_IMAGE" || !e.data.src) return;
-      const imgSrc = e.data.src;
-      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      pendingOuterImgSrc = e.data.src;
 
-      // 1. 手機版（iPhone / Android）：直接由最外層喚起系統原生分享/列印選單
-      if (isMobile && navigator.share) {
-        try {
-          // 將 Base64 圖片轉為實體 PNG 檔案
-          const parts = imgSrc.split(",");
-          const byteStr = atob(parts[1]);
-          const ab = new ArrayBuffer(byteStr.length);
-          const ia = new Uint8Array(ab);
-          for (let i = 0; i < byteStr.length; i++) ia[i] = byteStr.charCodeAt(i);
-          const blob = new Blob([ab], { type: "image/png" });
-          const file = new File([blob], "CAP_COFFEE_80mm_SOP.png", { type: "image/png" });
+      let sheet = document.getElementById("outerActionSheet");
+      if (!sheet) {
+        sheet = document.createElement("div");
+        sheet.id = "outerActionSheet";
+        sheet.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.8); z-index:9999999; display:flex; align-items:center; justify-content:center; padding:16px;";
+        sheet.innerHTML = `
+          <div style="background:#fff; width:100%; max-width:360px; border-radius:20px; padding:18px; text-align:center; box-shadow:0 15px 35px rgba(0,0,0,0.3);">
+            <div style="max-height:55vh; overflow-y:auto; background:#f8fafc; padding:8px; border-radius:12px; border:1px solid #cbd5e1; margin-bottom:14px;">
+              <img id="outerPreviewImg" src="" style="width:100%; height:auto; display:block;">
+            </div>
+            <div style="display:flex; gap:10px;">
+              <button type="button" onclick="document.getElementById('outerActionSheet').style.display='none'" style="flex:1; padding:14px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:12px; font-weight:bold; color:#475569; font-size:15px;">取消</button>
+              <button type="button" id="outerRealTapPrintBtn" style="flex:2; padding:14px; border:none; background:#1B8888; border-radius:12px; font-weight:bold; color:#fff; font-size:16px;">🖨️ 確認出單</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(sheet);
 
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: "CAP COFFEE 80mm SOP"
-            });
-            return;
+        // 綁定使用者手指親自點擊的事件（100% 通過 iPhone Safari 安全限制）
+        document.getElementById("outerRealTapPrintBtn").addEventListener("click", async function() {
+          if (!pendingOuterImgSrc) return;
+          const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+          // 手機版：直接喚起 iOS / Android 原生分享面板（可直接傳給 POS Printer App 或列印）
+          if (isMobile && navigator.share) {
+            try {
+              const parts = pendingOuterImgSrc.split(",");
+              const byteStr = atob(parts[1]);
+              const ab = new ArrayBuffer(byteStr.length);
+              const ia = new Uint8Array(ab);
+              for (let i = 0; i < byteStr.length; i++) ia[i] = byteStr.charCodeAt(i);
+              const blob = new Blob([ab], { type: "image/png" });
+              const file = new File([blob], "CAP_COFFEE_80mm_SOP.png", { type: "image/png" });
+
+              if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file], title: "CAP COFFEE SOP" });
+                document.getElementById("outerActionSheet").style.display = "none";
+                return;
+              }
+            } catch (err) {
+              if (err.name === "AbortError") return;
+            }
           }
-        } catch (err) {
-          if (err.name === "AbortError") return; // 使用者自行關閉分享面板
-        }
+
+          // 電腦版或備援：呼叫標準系統列印
+          document.getElementById("outerActionSheet").style.display = "none";
+          let pBox = document.getElementById("outerPrintBox");
+          if (!pBox) {
+            pBox = document.createElement("div");
+            pBox.id = "outerPrintBox";
+            document.body.appendChild(pBox);
+            const st = document.createElement("style");
+            st.innerHTML = `@media screen{#outerPrintBox{display:none!important;}}@media print{@page{size:80mm auto;margin:0!important;}body *{visibility:hidden!important;}#outerPrintBox,#outerPrintBox *{visibility:visible!important;}#outerPrintBox{display:block!important;position:fixed;left:0;top:0;width:100%;background:#fff;z-index:9999999;}#outerPrintBox img{width:100%;height:auto;display:block;}}`;
+            document.head.appendChild(st);
+          }
+          pBox.innerHTML = `<img src="${pendingOuterImgSrc}">`;
+          window.focus();
+          window.print();
+        });
       }
 
-      // 2. 電腦版或無法喚起分享時：直接在外層執行同步列印（拿掉 setTimeout 避免被 iOS 封鎖）
-      let pBox = document.getElementById("outerPrintBox");
-      if (!pBox) {
-        pBox = document.createElement("div");
-        pBox.id = "outerPrintBox";
-        document.body.appendChild(pBox);
-        const st = document.createElement("style");
-        st.innerHTML = `@media screen{#outerPrintBox{display:none!important;}}@media print{@page{size:80mm auto;margin:0!important;}body *{visibility:hidden!important;}#outerPrintBox,#outerPrintBox *{visibility:visible!important;}#outerPrintBox{display:block!important;position:fixed;left:0;top:0;width:100%;background:#fff;z-index:9999999;}#outerPrintBox img{width:100%;height:auto;display:block;}}`;
-        document.head.appendChild(st);
-      }
-      pBox.innerHTML = `<img src="${imgSrc}">`;
-      window.focus();
-      window.print();
+      document.getElementById("outerPreviewImg").src = pendingOuterImgSrc;
+      sheet.style.display = "flex";
     });
+
 
 
   </script>
