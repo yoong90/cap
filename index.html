@@ -107,22 +107,51 @@
     // ⭐ 3. 新手機首次冷啟動可能超過 5 秒，防呆延長至 10 秒，避免提前露出空白底色
     setTimeout(hideAppSplash, 10000);
 
-        // 接收內層 App 傳來的列印圖片指令並呼叫系統列印
-    window.addEventListener("message", function(e) {
-      if (e.data && e.data.type === "CAP_PRINT_IMAGE" && e.data.src) {
-        let pBox = document.getElementById("outerPrintBox");
-        if (!pBox) {
-          pBox = document.createElement("div");
-          pBox.id = "outerPrintBox";
-          document.body.appendChild(pBox);
-          const st = document.createElement("style");
-          st.innerHTML = `@media screen{#outerPrintBox{display:none!important;}}@media print{@page{size:80mm auto;margin:0!important;}body *{visibility:hidden!important;}#outerPrintBox,#outerPrintBox *{visibility:visible!important;}#outerPrintBox{display:block!important;position:fixed;left:0;top:0;width:100%;background:#fff;z-index:9999999;}#outerPrintBox img{width:100%;height:auto;display:block;}}`;
-          document.head.appendChild(st);
+            // 接收內層 App 傳來的列印圖片指令（最外層擁有完整手機原生分享與列印權限）
+    window.addEventListener("message", async function(e) {
+      if (!e.data || e.data.type !== "CAP_PRINT_IMAGE" || !e.data.src) return;
+      const imgSrc = e.data.src;
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+      // 1. 手機版（iPhone / Android）：直接由最外層喚起系統原生分享/列印選單
+      if (isMobile && navigator.share) {
+        try {
+          // 將 Base64 圖片轉為實體 PNG 檔案
+          const parts = imgSrc.split(",");
+          const byteStr = atob(parts[1]);
+          const ab = new ArrayBuffer(byteStr.length);
+          const ia = new Uint8Array(ab);
+          for (let i = 0; i < byteStr.length; i++) ia[i] = byteStr.charCodeAt(i);
+          const blob = new Blob([ab], { type: "image/png" });
+          const file = new File([blob], "CAP_COFFEE_80mm_SOP.png", { type: "image/png" });
+
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: "CAP COFFEE 80mm SOP"
+            });
+            return;
+          }
+        } catch (err) {
+          if (err.name === "AbortError") return; // 使用者自行關閉分享面板
         }
-        pBox.innerHTML = `<img src="${e.data.src}">`;
-        setTimeout(function() { window.focus(); window.print(); }, 150);
       }
+
+      // 2. 電腦版或無法喚起分享時：直接在外層執行同步列印（拿掉 setTimeout 避免被 iOS 封鎖）
+      let pBox = document.getElementById("outerPrintBox");
+      if (!pBox) {
+        pBox = document.createElement("div");
+        pBox.id = "outerPrintBox";
+        document.body.appendChild(pBox);
+        const st = document.createElement("style");
+        st.innerHTML = `@media screen{#outerPrintBox{display:none!important;}}@media print{@page{size:80mm auto;margin:0!important;}body *{visibility:hidden!important;}#outerPrintBox,#outerPrintBox *{visibility:visible!important;}#outerPrintBox{display:block!important;position:fixed;left:0;top:0;width:100%;background:#fff;z-index:9999999;}#outerPrintBox img{width:100%;height:auto;display:block;}}`;
+        document.head.appendChild(st);
+      }
+      pBox.innerHTML = `<img src="${imgSrc}">`;
+      window.focus();
+      window.print();
     });
+
 
   </script>
 </head>
