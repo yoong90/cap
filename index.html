@@ -106,6 +106,24 @@
 
     // ⭐ 3. 新手機首次冷啟動可能超過 5 秒，防呆延長至 10 秒，避免提前露出空白底色
     setTimeout(hideAppSplash, 10000);
+
+        // 接收內層 App 傳來的列印圖片指令並呼叫系統列印
+    window.addEventListener("message", function(e) {
+      if (e.data && e.data.type === "CAP_PRINT_IMAGE" && e.data.src) {
+        let pBox = document.getElementById("outerPrintBox");
+        if (!pBox) {
+          pBox = document.createElement("div");
+          pBox.id = "outerPrintBox";
+          document.body.appendChild(pBox);
+          const st = document.createElement("style");
+          st.innerHTML = `@media screen{#outerPrintBox{display:none!important;}}@media print{@page{size:80mm auto;margin:0!important;}body *{visibility:hidden!important;}#outerPrintBox,#outerPrintBox *{visibility:visible!important;}#outerPrintBox{display:block!important;position:fixed;left:0;top:0;width:100%;background:#fff;z-index:9999999;}#outerPrintBox img{width:100%;height:auto;display:block;}}`;
+          document.head.appendChild(st);
+        }
+        pBox.innerHTML = `<img src="${e.data.src}">`;
+        setTimeout(function() { window.focus(); window.print(); }, 150);
+      }
+    });
+
   </script>
 </head>
 <body>
